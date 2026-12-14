@@ -31,7 +31,25 @@ cd pqscope
 python -m pqscope demo --dir demo-out --format text
 ```
 
-真实输出要点：RSA + ECDSA 命中，root signing key + TLS 放大器使 exposure=7，映射 ML-KEM-768 / ML-DSA-65
+真实输出（本机实跑，exposure 是启发式分数）：
+
+```text
+pqscope report
+  files scanned : 1
+  findings      : 3  agility score: 43/100
+  [critical] PQ001 tls.py:2 RSA+long_lived_key exposure=7
+             -> ML-KEM-768 (FIPS 203) / ML-DSA-65 (FIPS 204) [FIPS 203/204]
+             evidence: key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+  [critical] PQ002 tls.py:4 ECDSA/ECC+long_lived_key exposure=7
+             -> ML-DSA-65 (FIPS 204) [FIPS 204]
+             evidence: sig = private_key.sign(data, ec.ECDSA(hashes.SHA256()))
+  [high    ] PQ001 tls.py:1 RSA exposure=5
+             -> ML-KEM-768 (FIPS 203) / ML-DSA-65 (FIPS 204) [FIPS 203/204]
+             evidence: from cryptography.hazmat.primitives.asymmetric import rsa
+  note: exposure is a heuristic (algorithm risk + long-lived key + external surface), not a CVE score
+```
+
+`+long_lived_key` 把 5 分抬到 7 分：同一段 RSA 在一次性会话里是 5，在长期证书里是 7。分数是排序工具，不是合规结论。
 
 不传 `--format` 默认 text；传 `--format json` 得到结构化结果，两种格式**共用同一 Report**，结论一致。
 `--fail-on` 可设门禁（默认 none，不拦截）；有发现时按严重级返回 exit 1。
