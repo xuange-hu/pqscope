@@ -1,5 +1,10 @@
 # pqscope
 
+[![ci](https://github.com/xuange-hu/pqscope/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/pqscope/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+
 > **后量子密码迁移** · 零依赖 · 证据式输出 · 两种格式同一结论
 
 ## 定位（一句话）
@@ -7,6 +12,17 @@
 
 ## 市场痛点
 NIST FIPS 203/204 已定稿，但工程里没人知道哪些算法走到量子不安全路径；迁移没有清单就无法排期。
+
+## 安装
+
+```bash
+git clone https://github.com/xuange-hu/pqscope
+cd pqscope
+pip install -e .
+pqscope --help
+```
+
+装完就有 `pqscope` 命令；也可以不装，直接 `python -m pqscope`。
 
 ## 三步跑通
 
