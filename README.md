@@ -5,15 +5,29 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 
-> **后量子密码迁移** · 零依赖 · 证据式输出 · 两种格式同一结论
+**English** · [简体中文](README_CN.md)
 
-## 定位（一句话）
-扫描源码里的 RSA/ECDSA/DH 用法，按「算法风险 + 长期密钥 + 外部暴露面」给出迁移优先级和 NIST PQC 替代方案。
+> Post-quantum migration · zero dependencies · evidence-first · text and JSON
+> come from the same `Report`
 
-## 市场痛点
-NIST FIPS 203/204 已定稿，但工程里没人知道哪些算法走到量子不安全路径；迁移没有清单就无法排期。
+## What it answers
 
-## 安装
+Where in this codebase is RSA / ECDSA / DH still used, **which of those uses is
+long-lived**, and what does NIST replace each one with? FIPS 203 and 204 are
+final; the engineering problem left is not choosing an algorithm, it is finding
+the call sites and agreeing on an order.
+
+`pqscope` produces that order: a per-line exposure score, an NIST mapping, and a
+single `agility score` for the tree so a migration plan has a before and after.
+
+## Why this exists
+
+"No post-quantum readiness" is not actionable. "Fourteen RSA call sites, three of
+them signing a long-lived certificate, worst first" is. The tool exists to turn
+the first sentence into the second without requiring a scanner that parses
+Python, Go, Java and C.
+
+## Install
 
 ```bash
 git clone https://github.com/xuange-hu/pqscope
@@ -22,16 +36,17 @@ pip install -e .
 pqscope --help
 ```
 
-装完就有 `pqscope` 命令；也可以不装，直接 `python -m pqscope`。
+No install needed: `python -m pqscope` works from the checkout.
 
-## 三步跑通
+## Three steps
 
 ```bash
-cd pqscope
-python -m pqscope demo --dir demo-out --format text
+python -m pqscope demo --dir demo-out              # 1. a file that is wrong on purpose
+python -m pqscope scan ./src --fail-on high         # 2. audit your own tree
+python -m pqscope demo --format json                # 3. same report, structured
 ```
 
-真实输出（本机实跑，exposure 是启发式分数）：
+Step 1 prints this (measured on this machine; `exposure` is a heuristic):
 
 ```text
 pqscope report
@@ -49,49 +64,75 @@ pqscope report
   note: exposure is a heuristic (algorithm risk + long-lived key + external surface), not a CVE score
 ```
 
-`+long_lived_key` 把 5 分抬到 7 分：同一段 RSA 在一次性会话里是 5，在长期证书里是 7。分数是排序工具，不是合规结论。
+`+long_lived_key` lifts 5 to 7: the same RSA call is a smaller problem in a
+one-shot session than in a certificate that has to stay valid for years. The
+score is a **sorting device**, not a compliance statement.
 
-不传 `--format` 默认 text；传 `--format json` 得到结构化结果，两种格式**共用同一 Report**，结论一致。
-`--fail-on` 可设门禁（默认 none，不拦截）；有发现时按严重级返回 exit 1。
+## Rules
 
-## 配置文件
-`config/example.yaml` 给出关键可调参数（本工具本体零依赖，配置示例用于说明可调维度与集成方式）。
+| id | severity | what it matches |
+| --- | --- | --- |
+| PQ001 | critical | `RSA` usage, with key size when it is on the same line |
+| PQ002 | critical | `ECDSA` / `secp256r1` / `P-256` / `prime256v1` |
+| PQ003 | high | `ECDH` / Diffie-Hellman key agreement |
+| PQ004 | medium | `MD5` / `SHA-1` digests |
+| PQ005 | medium | `DES` / `3DES` / legacy cipher APIs |
 
-## 验证标准
+A finding that also matches a long-lived context (certificate, keystore, signing
+key) gets `+long_lived_key` and two extra points of exposure.
+
+## Text and JSON are the same report
+
+`--format text` (default) is for a human, `--format json` for a pipeline; both
+render one `Report`, so counts and rule ids cannot disagree.
+`--fail-on critical|high|medium|low|none` decides the exit code and defaults to
+`none` — a first run over an existing tree should show you the shape of the
+problem, not fail your shell.
+
+## Configuration
+
+`config/example.yaml` lists what is tunable (ignore paths, long-lived markers,
+score weights). The tool itself has no dependencies; the file documents the
+dimensions rather than requiring them.
+
+## Verify it
 
 ```bash
 PYTHONPATH=src python -m pytest -q -o addopts=
 ```
 
-- 全部测试通过（本仓 8 项）
-- text 与 json 的 finding 数与规则号一致
-- demo 在干净目录可复现，输出含真实证据行
-- 空输入必须产出可见 note（「无发现 ≠ 安全」）
+- every test passes (8 in this repository)
+- text and JSON agree on finding count and rule ids
+- the demo is reproducible in a clean directory and prints real evidence lines
+- empty input must produce a visible note — "no findings" is not "not affected"
 
-## 设计身份
+## Design rules
 
-1. **证据可复核**：每条结论带行号 + 原始证据行，能自己验证而非被信任。
-2. **静默即失败**：无命中时显式说明检测边界，不让用户误以为通过即安全。
-3. **异常兜底宽**：解析失败给明确错误，不吞掉、不裸栈。
+1. **Evidence you can re-check.** Every conclusion carries a line number and the
+   exact text that triggered it.
+2. **Silence is failure.** With no hits the report states its detection boundary.
+3. **Fail wide, not silent.** A parse error is an error with a message.
 
-## 可扩展方向
-解析证书链与 TLS 配置；接入 SBOM 做密码依赖清单；对接 crypto-agility 仪表盘
+## Roadmap
 
-## 许可
+Parse certificate chains and TLS configuration instead of regexing source;
+consume an SBOM to produce a cryptographic dependency inventory; export to a
+crypto-agility dashboard.
+
+## License
+
 MIT · xuange-hu
 
-## 同一支工具箱
+## Same fleet
 
-单点工具各自好用，合起来才是流程：[seclint](https://github.com/xuange-hu/seclint)
-按文件名把配置分派给十个审计器（Dockerfile / compose / .env / TLS / sshd /
-sudoers / crontab / GitHub Actions / 密钥 / 镜像层），把各自的 SARIF 归并成一份报告，
-并标出「两个不共享代码的引擎在同一行上都反对」的那几行。
+Single-purpose tools are useful alone and a process together:
+[seclint](https://github.com/xuange-hu/seclint) dispatches files by name to ten
+auditors and merges their SARIF into one report, marking lines where two engines
+that share no code object to the same place.
 
-其余工具：`entropy-lens`（熵扫描）、`jwt-forensics`（JWT 拆解）、
-`gitscrub`（历史里的密钥）、`constant-time-audit`（时序侧信道候选点）、
-`blast-radius`（凭据可达性）、`attest-chain`（声明与产物一致）、
-`policy-ce-engine`（工具调用序列策略）、`prompt-inject-lint` / `mnemovet`
-（注入诱导模式）、`sbom-poison-diff`（SBOM 投毒信号）、`pqscope`（后量子迁移）、
-`ctwatch`（CT 新证书）、`bpfwarden`（eBPF 静态审计）、`workflowlint`（CI 配置）。
+The rest: `entropy-lens`, `jwt-forensics`, `gitscrub`, `constant-time-audit`,
+`blast-radius`, `attest-chain`, `policy-ce-engine`, `prompt-inject-lint` /
+`mnemovet`, `sbom-poison-diff`, `pqscope`, `ctwatch`, `bpfwarden`,
+`workflowlint`.
 
-全库索引在 [@xuange-hu](https://github.com/xuange-hu)。
+Full index: [@xuange-hu](https://github.com/xuange-hu).
