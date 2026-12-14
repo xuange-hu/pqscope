@@ -1,0 +1,47 @@
+# pqscope
+
+> **后量子密码迁移** · 零依赖 · 证据式输出 · 两种格式同一结论
+
+## 定位（一句话）
+扫描源码里的 RSA/ECDSA/DH 用法，按「算法风险 + 长期密钥 + 外部暴露面」给出迁移优先级和 NIST PQC 替代方案。
+
+## 市场痛点
+NIST FIPS 203/204 已定稿，但工程里没人知道哪些算法走到量子不安全路径；迁移没有清单就无法排期。
+
+## 三步跑通
+
+```bash
+cd pqscope
+python -m pqscope demo --dir demo-out --format text
+```
+
+真实输出要点：RSA + ECDSA 命中，root signing key + TLS 放大器使 exposure=7，映射 ML-KEM-768 / ML-DSA-65
+
+不传 `--format` 默认 text；传 `--format json` 得到结构化结果，两种格式**共用同一 Report**，结论一致。
+`--fail-on` 可设门禁（默认 none，不拦截）；有发现时按严重级返回 exit 1。
+
+## 配置文件
+`config/example.yaml` 给出关键可调参数（本工具本体零依赖，配置示例用于说明可调维度与集成方式）。
+
+## 验证标准
+
+```bash
+PYTHONPATH=src python -m pytest -q -o addopts=
+```
+
+- 全部测试通过（本仓 8 项）
+- text 与 json 的 finding 数与规则号一致
+- demo 在干净目录可复现，输出含真实证据行
+- 空输入必须产出可见 note（「无发现 ≠ 安全」）
+
+## 设计身份
+
+1. **证据可复核**：每条结论带行号 + 原始证据行，能自己验证而非被信任。
+2. **静默即失败**：无命中时显式说明检测边界，不让用户误以为通过即安全。
+3. **异常兜底宽**：解析失败给明确错误，不吞掉、不裸栈。
+
+## 可扩展方向
+解析证书链与 TLS 配置；接入 SBOM 做密码依赖清单；对接 crypto-agility 仪表盘
+
+## 许可
+MIT · xuange-hu

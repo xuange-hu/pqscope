@@ -1,0 +1,5 @@
+# 暴露面放大器权重
+amplifiers:
+  long_lived_key: 2
+  external_surface: 1
+  archive_data: 2
